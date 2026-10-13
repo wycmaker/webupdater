@@ -31,7 +31,7 @@ builder.Services.Configure<AppSettings>(builder.Configuration.GetSection("AppInf
 var app = builder.Build();
 
 var settings = app.Services.GetRequiredService<IOptions<AppSettings>>().Value;
-PM2Utils.Initialize(settings.Pm2Path);
+PM2Utils.Initialize(settings.Pm2Path, settings.NodePath);
 
 // Configure the HTTP request pipeline.
 

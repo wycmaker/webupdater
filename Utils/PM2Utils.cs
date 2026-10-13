@@ -7,12 +7,37 @@ namespace website.updater.Utils
     [SupportedOSPlatform("windows")]
     public static class PM2Utils
     {
-        private static string _pm2Path = string.Empty;
+        private static string _pm2Path = "pm2";
+        private static string _nodePath = string.Empty;
 
-        public static void Initialize(string pm2Path)
+        public static void Initialize(string pm2Path, string nodePath)
         {
-            // 初始化邏輯（如果有需要）
-            _pm2Path = pm2Path;
+            _pm2Path = string.IsNullOrWhiteSpace(pm2Path) ? "pm2" : pm2Path;
+            _nodePath = nodePath?.Trim().TrimEnd('\\', '/') ?? string.Empty;
+        }
+
+        private static string BuildPathEnvironment()
+        {
+            var paths = new List<string>();
+
+            if (!string.IsNullOrEmpty(_nodePath))
+            {
+                paths.Add(_nodePath);
+            }
+
+            if (_pm2Path.Contains('\\', StringComparison.Ordinal))
+            {
+                var pm2Directory = Path.GetDirectoryName(_pm2Path);
+                if (!string.IsNullOrEmpty(pm2Directory))
+                {
+                    paths.Add(pm2Directory);
+                }
+            }
+
+            var existingPath = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+            return paths.Count > 0
+                ? string.Join(';', paths) + ";" + existingPath
+                : existingPath;
         }
 
         /// <summary>
@@ -52,13 +77,14 @@ namespace website.updater.Utils
                 var processInfo = new ProcessStartInfo
                 {
                     FileName = "cmd.exe",
-                    Arguments = $"/c {_pm2Path} {command}",
+                    Arguments = $"/c \"{_pm2Path}\" {command}",
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden
                 };
+                processInfo.Environment["PATH"] = BuildPathEnvironment();
 
                 using var process = Process.Start(processInfo);
                 if (process == null)
@@ -137,4 +163,3 @@ namespace website.updater.Utils
         }
     }
 }
-
