@@ -40,68 +40,50 @@ namespace website.updater.Utils
             try
             {
                 Exception? lastException = null;
+                Encoding? selectedEncoding = null;
                 
-                // 嘗試每種編碼
+                // 嘗試每種編碼，找出檔名不會變成亂碼的編碼
                 foreach (var encoding in encodings)
                 {
                     try
                     {
-                        // 重置 Stream 位置
                         streamToUse.Position = 0;
                         
                         using var arc = new ZipArchive(streamToUse, ZipArchiveMode.Read, leaveOpen: true, encoding);
                         
-                        // 檢查是否有項目，並驗證編碼是否正確
-                        if (arc.Entries.Count > 0)
+                        if (arc.Entries.Any(entry => ContainsInvalidChars(entry.FullName)))
                         {
-                            // 檢查前幾個檔名是否包含明顯的亂碼
-                            bool hasInvalidChars = false;
-                            int checkCount = arc.Entries.Count;
-                            
-                            for (int i = 0; i < checkCount; i++)
-                            {
-                                var entry = arc.Entries[i];
-                                if (ContainsInvalidChars(entry.FullName))
-                                {
-                                    hasInvalidChars = true;
-                                    break;
-                                }
-                            }
-                            
-                            if (hasInvalidChars)
-                            {
-                                continue; // 如果包含無效字元，嘗試下一個編碼
-                            }
+                            continue; // 如果包含無效字元，嘗試下一個編碼
                         }
                         
-                        // 編碼看起來正確，開始解壓縮
-                        streamToUse.Position = 0;
-                        using var finalArc = new ZipArchive(streamToUse, ZipArchiveMode.Read, leaveOpen: false, encoding);
-                        foreach (var entry in finalArc.Entries)
-                        {
-                            string path = Path.Combine(destinationPath, entry.FullName);
-
-                            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? string.Empty);
-
-                            if (!string.IsNullOrEmpty(entry.Name)) // 忽略資料夾
-                            {
-                                entry.ExtractToFile(path, overwrite: true);
-                            }
-                        }
-                        
-                        // 成功解壓縮，結束
-                        return;
+                        selectedEncoding = encoding;
+                        break;
                     }
                     catch (Exception ex)
                     {
                         lastException = ex;
-                        // 繼續嘗試下一個編碼
-                        continue;
                     }
                 }
                 
-                // 所有編碼都失敗，拋出最後一個例外
-                throw lastException ?? new InvalidOperationException("無法使用任何編碼解壓縮 ZIP 檔案");
+                if (selectedEncoding == null)
+                {
+                    throw lastException ?? new InvalidOperationException("無法使用任何編碼解壓縮 ZIP 檔案");
+                }
+                
+                // 解壓縮時的錯誤（例如檔案被鎖定、權限不足）直接拋出，不再嘗試其他編碼
+                streamToUse.Position = 0;
+                using var finalArc = new ZipArchive(streamToUse, ZipArchiveMode.Read, leaveOpen: true, selectedEncoding);
+                foreach (var entry in finalArc.Entries)
+                {
+                    string path = Path.Combine(destinationPath, entry.FullName);
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(path) ?? string.Empty);
+
+                    if (!string.IsNullOrEmpty(entry.Name)) // 忽略資料夾
+                    {
+                        entry.ExtractToFile(path, overwrite: true);
+                    }
+                }
             }
             finally
             {

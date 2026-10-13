@@ -28,6 +28,10 @@ namespace website.updater.Controllers
         [Produces("application/json")]
         public IActionResult UpdateWebsite(string appPoolName, IFormFile file)
         {
+            ApplicationPool? appPool = null;
+            var wasStarted = false;
+            var directoryModified = false;
+
             try
             {
                 var appSetting = AppPoolUtils.GetAppSetting(options.Value, appPoolName);
@@ -41,14 +45,17 @@ namespace website.updater.Controllers
                     return BadRequest("檔案格式錯誤，請上傳zip檔案");
                 }
 
-                var appPool = AppPoolUtils.GetAppPoolByName(appPoolName);
+                appPool = AppPoolUtils.GetAppPoolByName(appPoolName);
                 if (appPool == null)
                 {
                     return NotFound($"找不到名為 {appPoolName} 的應用程式集區。");
                 }
 
+                var initialState = AppPoolUtils.GetAppPoolState(appPoolName);
+                wasStarted = initialState == ObjectState.Started || initialState == ObjectState.Starting;
+
                 // 停止應用程式集區
-                AppPoolUtils.ExecuteAppPoolAction(appPool, pool => pool.Stop());
+                AppPoolUtils.ExecuteAppPoolAction(appPool, pool => pool.Stop(), ObjectState.Stopped);
 
                 // 執行備份
                 if (!string.IsNullOrEmpty(appSetting.BackupPath))
@@ -57,6 +64,7 @@ namespace website.updater.Controllers
                 }
 
                 // 清除目標目錄
+                directoryModified = true;
                 AppPoolUtils.ClearProjectDirectory(appSetting.DirectoryName, appSetting.ExcludeItem);
 
                 // 處理更新
@@ -66,11 +74,24 @@ namespace website.updater.Controllers
                 }
 
                 // 啟動應用程式集區
-                AppPoolUtils.ExecuteAppPoolAction(appPool, pool => pool.Start());
+                AppPoolUtils.ExecuteAppPoolAction(appPool, pool => pool.Start(), ObjectState.Started);
                 return Ok($"{appPoolName}的程式已成功更新");
             }
             catch (Exception ex)
             {
+                // 網站檔案尚未被異動時，把集區恢復成更新前的運行狀態；檔案已異動則維持停止，避免以不完整的檔案提供服務
+                if (appPool != null && wasStarted && !directoryModified)
+                {
+                    try
+                    {
+                        AppPoolUtils.ExecuteAppPoolAction(appPool, pool => pool.Start(), ObjectState.Started);
+                    }
+                    catch (Exception restartEx)
+                    {
+                        return BadRequest($"{ex.Message}（另外，重新啟動應用程式集區失敗：{restartEx.Message}）");
+                    }
+                }
+
                 return BadRequest(ex.Message);
             }
         }
@@ -82,7 +103,7 @@ namespace website.updater.Controllers
         [Produces("application/json")]
         public IActionResult StartApplicationPool(string appPoolName)
         {
-            return ControlApplicationPool(appPoolName, pool => pool.Start(), "啟用");
+            return ControlApplicationPool(appPoolName, pool => pool.Start(), ObjectState.Started, "啟用");
         }
 
         [HmacAuth("4b1141f07aa426ac017aa443b3450b02")]
@@ -92,13 +113,13 @@ namespace website.updater.Controllers
         [Produces("application/json")]
         public IActionResult StopApplicationPool(string appPoolName)
         {
-            return ControlApplicationPool(appPoolName, pool => pool.Stop(), "停用");
+            return ControlApplicationPool(appPoolName, pool => pool.Stop(), ObjectState.Stopped, "停用");
         }
 
         /// <summary>
         /// 控制應用程式集區的通用方法（包含驗證，用於 API 端點）
         /// </summary>
-        private IActionResult ControlApplicationPool(string appPoolName, Action<ApplicationPool> action, string actionName)
+        private IActionResult ControlApplicationPool(string appPoolName, Action<ApplicationPool> action, ObjectState targetState, string actionName)
         {
             try
             {
@@ -114,9 +135,9 @@ namespace website.updater.Controllers
                     return NotFound($"找不到名為 {appPoolName} 的應用程式集區。");
                 }
 
-                AppPoolUtils.ExecuteAppPoolAction(appPool, action);
+                var finalState = AppPoolUtils.ExecuteAppPoolAction(appPool, action, targetState);
 
-                return Ok($"應用程式集區成功{actionName}（狀態為：{appPool.State}）");
+                return Ok($"應用程式集區成功{actionName}（狀態為：{finalState}）");
             }
             catch (Exception ex)
             {
