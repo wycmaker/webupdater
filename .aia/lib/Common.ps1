@@ -102,7 +102,8 @@ function Invoke-AiaCommand($c, $HeavyRoot, [int]$Wait, [string]$Name, [string]$R
     Push-Location -LiteralPath $dir
     try {
         $global:LASTEXITCODE = 0
-        & $w.Cmd @($w.Args)
+        # output goes to the host: the function must return only the exit code (stdout lines would make "$code -ne 0" true)
+        & $w.Cmd @($w.Args) | Out-Host
         return [int]$LASTEXITCODE
     } finally { Pop-Location }
 }

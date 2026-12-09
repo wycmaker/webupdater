@@ -391,6 +391,8 @@ function Invoke-DiffMode {
     $scanned = 0
     foreach ($e in $entries) {
         if ($null -eq $e.Path) { continue }
+        # 只有 .cs 檔在範圍內；非 .cs 檔（package.json、csproj 等）的改名、刪除、修改一律忽略
+        if (-not $e.Path.EndsWith('.cs', [StringComparison]::OrdinalIgnoreCase)) { continue }
         # 範圍以新路徑或舊路徑判定：移出專案範圍的檔案，其所有已移除行都是發現（不能靠改名配對）
         $pathIn = Test-InScope $e.Path
         $oldIn = ($null -ne $e.OldPath) -and (Test-InScope $e.OldPath)
