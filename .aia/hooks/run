@@ -1,0 +1,97 @@
+#!/bin/sh
+# .aia/hooks/run <hook>  (invoked as `sh .aia/hooks/run pre-commit|pre-push|commit-msg`). POSIX sh, no exec bit needed.
+# Engine select, root-side integrity (sha256sum -c), release-push skip, commit-msg dispatch.
+hook="$1"; shift
+AIA_HOOK=1; export AIA_HOOK
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "[aia] not a git repository" >&2; exit 2; }
+cd "$top" || exit 2
+aia_root=""
+if [ -n "${AIA_ROOT-}" ]; then aia_root="$AIA_ROOT"
+elif [ -f "${AIA_HOME:-$HOME}/.config/aia/root" ]; then aia_root="$(head -n 1 "${AIA_HOME:-$HOME}/.config/aia/root" | tr -d '\r')"; fi
+[ -n "$aia_root" ] && [ -d "$aia_root/tools" ] || aia_root=""
+
+integrity() {
+  if [ -z "$aia_root" ]; then echo "[aia] warning: root not found (AIA_ROOT or ~/.config/aia/root); integrity not verified" >&2; return 0; fi
+  [ -f .aia/PROJECT ] || { echo "[aia] BLOCK: .aia/PROJECT missing; run sync from the root" >&2; return 1; }
+  slug="$(head -n 1 .aia/PROJECT | tr -d '\r')"
+  list="$aia_root/.claude/state/integrity/$slug.sha256"
+  [ -f "$list" ] || { echo "[aia] BLOCK: integrity list missing for $slug; run sync from the root" >&2; return 1; }
+  if ! command -v sha256sum >/dev/null 2>&1; then echo "[aia] warning: sha256sum not found; integrity not verified" >&2; return 0; fi
+  if ! bad="$(sha256sum -c --quiet "$list" 2>&1)"; then
+    echo "[aia] BLOCK: .aia integrity check failed (run sync from the root):" >&2
+    echo "$bad" | sed 's/^/[aia]   /' >&2
+    return 1
+  fi
+  return 0
+}
+
+engine() { # engine <mode> [wait-seconds]
+  mode="$1"; wait="$2"
+  if [ -f .aia/verify-dotnet.ps1 ]; then
+    if command -v pwsh >/dev/null 2>&1; then ps=pwsh
+    elif command -v powershell >/dev/null 2>&1; then ps=powershell
+    else echo "[aia] no PowerShell host (pwsh/powershell) found" >&2; return 2; fi
+    if [ -n "$wait" ]; then
+      "$ps" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .aia/verify-dotnet.ps1 "$mode" -WaitSec "$wait"
+    else
+      "$ps" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .aia/verify-dotnet.ps1 "$mode"
+    fi
+  elif [ -f .aia/check.mjs ]; then
+    if ! command -v node >/dev/null 2>&1; then echo "[aia] node not found" >&2; return 2; fi
+    if [ -n "$wait" ]; then node .aia/check.mjs "$mode" --wait-sec "$wait"; else node .aia/check.mjs "$mode"; fi
+  else
+    echo "[aia] no engine (.aia/check.mjs or .aia/verify-dotnet.ps1)" >&2; return 2
+  fi
+}
+
+# push content == fresh origin/main (release push)? stdin = pre-push ref lines. 0 = skip allowed.
+release_skip() {
+  zero=0000000000000000000000000000000000000000
+  lines="$1"
+  [ -n "$lines" ] || return 1
+  if command -v timeout >/dev/null 2>&1; then timeout 20 git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main >/dev/null 2>&1 || return 1
+  else git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main >/dev/null 2>&1 || return 1; fi
+  main_tree="$(git rev-parse 'refs/remotes/origin/main^{tree}' 2>/dev/null)" || return 1
+  n=0
+  while read -r lref lsha rref rsha; do
+    [ -n "$lsha" ] || continue
+    [ "$lsha" = "$zero" ] && return 1
+    case "$lref" in refs/heads/*) ;; *) return 1 ;; esac
+    t="$(git rev-parse "$lsha^{tree}" 2>/dev/null)" || return 1
+    [ "$t" = "$main_tree" ] || return 1
+    n=$((n+1))
+  done <<LINES
+$lines
+LINES
+  [ "$n" -gt 0 ] || return 1
+  echo "[aia] pre-push: push content == origin/main (tree $main_tree), checks skipped"
+  return 0
+}
+
+case "$hook" in
+  pre-commit)
+    integrity || exit 1
+    if [ -n "$aia_root" ] && command -v node >/dev/null 2>&1 && git diff --cached --name-only | grep -qx '.aia/config.json'; then
+      node "$aia_root/tools/checks/check-config.cjs" "$top" || exit 1
+    fi
+    engine staged || exit $?
+    ;;
+  pre-push)
+    integrity || exit 1
+    lines="$(cat)"
+    if release_skip "$lines"; then exit 0; fi
+    engine push 45 || exit $?
+    ;;
+  commit-msg)
+    if [ -f .aia/hooks/commit-msg.mjs ] && command -v node >/dev/null 2>&1 && [ ! -f .aia/verify-dotnet.ps1 ]; then
+      node .aia/hooks/commit-msg.mjs "$1" || exit $?
+    elif [ -f .aia/hooks/commit-msg.ps1 ]; then
+      if command -v pwsh >/dev/null 2>&1; then ps=pwsh; elif command -v powershell >/dev/null 2>&1; then ps=powershell; else echo "[aia] no PowerShell host" >&2; exit 2; fi
+      "$ps" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .aia/hooks/commit-msg.ps1 "$1" || exit $?
+    elif [ -f .aia/hooks/commit-msg.mjs ] && command -v node >/dev/null 2>&1; then
+      node .aia/hooks/commit-msg.mjs "$1" || exit $?
+    else echo "[aia] no commit-msg implementation or runtime" >&2; exit 2; fi
+    ;;
+  *) echo "[aia] unknown hook: $hook" >&2; exit 2 ;;
+esac
+exit 0

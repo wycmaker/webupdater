@@ -1,0 +1,149 @@
+# Static CI template for stack dotnet-app. Delivered by sync to .aia/ci/dotnet-app.yml; never edited in a repo.
+# The repo .gitlab-ci.yml (repo-owned) defines workflow, stages (scan, dependency, verify), variables DOTNET_SDK_IMAGE,
+# SEMGREP_IMAGE, DEPENDENCY_CHECK_IMAGE and includes this file with `include: local: .aia/ci/dotnet-app.yml`.
+# Jobs only call .aia/ entry points. No allow_failure, retry or error swallowing (D84).
+# gitleaks pin (D63): GITLEAKS_VERSION v8.30.1 (latest stable looked up 2026-12-09);
+#   release asset gitleaks_8.30.1_linux_x64.tar.gz sha256 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+#   (from gitleaks_8.30.1_checksums.txt of the GitHub release). The image tag is the pin; the checksum is recorded for audit.
+
+.aia_skip_docs_only:
+  script:
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ] && pwsh -NoProfile -File .aia/verify-dotnet.ps1 docs-only -Base "$CI_MERGE_REQUEST_DIFF_BASE_SHA"; then
+        echo "[skip-docs] only documentation changed, job skipped"
+        exit 0
+      fi
+
+.aia_nuget_auth:
+  script:
+    - export NUGET_PACKAGES="$CI_PROJECT_DIR/.nuget/packages"
+    - |
+      if [ -z "$NUGET_USERNAME" ] || [ -z "$NUGET_TOKEN" ]; then
+        echo "Set NUGET_USERNAME and NUGET_TOKEN in GitLab CI/CD Variables"
+        exit 1
+      fi
+      dotnet nuget add source "$NUGET_GITLAB_FEED_URL" --name gitlab --username "$NUGET_USERNAME" --password "$NUGET_TOKEN" --store-password-in-clear-text
+
+.aia_dotnet_cache:
+  key:
+    files:
+      - Directory.Packages.props
+  paths:
+    - .nuget/packages
+  policy: pull-push
+
+semgrep_scan:
+  stage: scan
+  image: $SEMGREP_IMAGE
+  needs: []
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - !reference [.aia_skip_docs_only, script]
+  script:
+    - semgrep --version
+    - semgrep scan --error --config=p/csharp --config=p/security-audit --config=p/owasp-top-ten --config=p/secrets --config=p/ci --exclude="**/bin/**" --exclude="**/obj/**" --exclude="**/Migrations/**" --metrics=off --json --output=sast-report.json .
+  artifacts:
+    when: always
+    paths:
+      - sast-report.json
+    expire_in: 7 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+gitleaks_scan:
+  stage: scan
+  image:
+    name: zricethezav/gitleaks:v8.30.1
+    entrypoint: [""]
+  needs: []
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - gitleaks detect --source . --no-banner --redact --verbose
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+dependency_check:
+  stage: dependency
+  image: $DEPENDENCY_CHECK_IMAGE
+  needs: []
+  cache:
+    key: dependency-check
+    policy: pull-push
+    paths:
+      - .dependency-check-data
+  script:
+    - mkdir -p report .dependency-check-data
+    - dependency-check.sh --data .dependency-check-data --scan . --format HTML --format JSON --out report
+  artifacts:
+    paths:
+      - report/
+  timeout: 5h
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "production"'
+
+suppression_guard:
+  stage: verify
+  image: $DOTNET_SDK_IMAGE
+  needs: []
+  dependencies: []
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - !reference [.aia_skip_docs_only, script]
+  script:
+    - pwsh -NoProfile -File .aia/verify-dotnet.ps1 ci -Only suppressions
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+doc_comments:
+  stage: verify
+  image: $DOTNET_SDK_IMAGE
+  needs: []
+  dependencies: []
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - !reference [.aia_skip_docs_only, script]
+  script:
+    - pwsh -NoProfile -File .aia/verify-dotnet.ps1 ci -Only doc-comments -Base "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+format_check:
+  stage: verify
+  image: $DOTNET_SDK_IMAGE
+  needs: []
+  dependencies: []
+  variables:
+    GIT_DEPTH: "0"
+  cache: !reference [.aia_dotnet_cache]
+  before_script:
+    - !reference [.aia_skip_docs_only, script]
+    - !reference [.aia_nuget_auth, script]
+    - dotnet restore "$AIA_SOLUTION"
+  script:
+    - pwsh -NoProfile -File .aia/verify-dotnet.ps1 ci -Only format
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+build_test:
+  stage: verify
+  image: $DOTNET_SDK_IMAGE
+  needs: []
+  dependencies: []
+  variables:
+    GIT_DEPTH: "0"
+  cache: !reference [.aia_dotnet_cache]
+  before_script:
+    - !reference [.aia_skip_docs_only, script]
+    - !reference [.aia_nuget_auth, script]
+    - dotnet restore "$AIA_SOLUTION"
+  script:
+    - pwsh -NoProfile -File .aia/verify-dotnet.ps1 ci -Only build,test
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'

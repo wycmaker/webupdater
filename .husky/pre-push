@@ -1,0 +1,1 @@
+sh .aia/hooks/run pre-push

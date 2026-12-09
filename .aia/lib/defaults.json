@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "stacks": ["dotnet-app", "dotnet-lib", "nextjs-pnpm", "nextjs-npm", "node-lib", "fastify", "compose", "github", "gitea"],
+  "scopes": ["company", "personal"],
+  "stepFamilies": {
+    "node": ["format", "lint", "type-check", "next-build"],
+    "dotnet": ["suppressions", "doc-comments", "format", "build", "test"]
+  },
+  "stepDefaults": {
+    "format": { "docsSkip": false, "changedOnly": true, "heavy": false, "modes": ["staged", "push", "ci", "full"] },
+    "lint": { "docsSkip": true, "changedOnly": true, "heavy": false, "modes": ["push", "ci", "full"] },
+    "type-check": { "docsSkip": true, "changedOnly": false, "heavy": true, "modes": ["push", "ci", "full"], "env": { "NODE_OPTIONS": "--max-old-space-size=8192" } },
+    "next-build": { "docsSkip": true, "changedOnly": false, "heavy": true, "modes": ["ci", "full"], "env": { "NODE_OPTIONS": "--max-old-space-size=8192" } },
+    "suppressions": { "docsSkip": false, "changedOnly": false, "heavy": false, "modes": ["staged", "push", "ci", "full"] },
+    "doc-comments": { "docsSkip": true, "changedOnly": true, "heavy": false, "modes": ["push", "ci", "full"] },
+    "build": { "docsSkip": true, "changedOnly": false, "heavy": true, "modes": ["push", "ci", "full"] },
+    "test": { "docsSkip": true, "changedOnly": false, "heavy": true, "modes": ["ci", "full"] },
+    "extra": { "docsSkip": true, "changedOnly": false, "heavy": false, "modes": ["push", "ci", "full"] }
+  },
+  "modes": ["staged", "push", "ci", "full"],
+  "docsOnlyPatterns": ["\\.md$", "^docs/", "^\\.claude/"],
+  "fullRunPatterns": [
+    "(^|/)package\\.json$",
+    "(^|/)tsconfig[^/]*\\.json$",
+    "(^|/)eslint\\.config\\.[cm]?[jt]s$",
+    "(^|/)(stylelint\\.config\\.[cm]?js|\\.stylelintrc[^/]*)$",
+    "^packages/config/",
+    "^\\.prettier(rc|ignore)[^/]*$",
+    "^\\.editorconfig$",
+    "^\\.nvmrc$",
+    "^pnpm-(lock|workspace)\\.yaml$",
+    "^apps/manage/eslint-rules/",
+    "^\\.gitlab-ci\\.yml$",
+    "^\\.gitlab/",
+    "^scripts/ci/",
+    "^\\.aia/",
+    "(^|/)Directory\\.(Build|Packages)\\.(props|targets)$",
+    "\\.(csproj|props|targets|sln|slnx|globalconfig|ruleset)$",
+    "(^|/)(global|stylecop)\\.json$"
+  ],
+  "fullRunThreshold": 400,
+  "batchSize": 100,
+  "defaultWaitSec": 45,
+  "commitMsgPath": ".aia/hooks/commit-msg.rules.json",
+  "dotnetArgv0Allow": ["dotnet", "pwsh", "powershell"],
+  "shellWrappers": ["sh", "bash", "zsh", "dash", "cmd", "env", "eval"],
+  "evalFlags": { "python": ["-c"], "python3": ["-c"] },
+  "evalPrefixes": { "node": ["-e", "--eval", "-p", "--print"] },
+  "psHosts": ["powershell", "pwsh"],
+  "psAllowedFlags": ["-file", "-noprofile", "-noninteractive"],
+  "configKeys": ["schemaVersion", "stack", "platform", "scope", "branches", "nodeVersion", "packageManager", "install", "prebuild", "steps", "extraSteps", "changedScope", "docsOnlyPatterns", "fullRunPatterns", "exceptions", "commitMsg", "timeouts", "deploy", "nextApp", "genDto", "solution", "project", "msbuildProps", "tests", "itest", "suppressions", "docComments", "format", "refuseMainCheckout", "pack", "warnAsError"],
+  "platforms": ["gitlab", "github", "gitea"]
+}
