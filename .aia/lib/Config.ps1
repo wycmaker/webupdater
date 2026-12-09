@@ -165,8 +165,10 @@ function Test-AiaConfig($cfg) {
             if ($null -ne $mode -and @('diff', 'all') -cnotcontains $mode) { $bad = $true }
             $ex = Get-AiaProp $dc 'excludeDirs'
             if ($null -ne $ex -and -not (Test-AiaStringArray $ex)) { $bad = $true }
+            $dco = Get-AiaProp $dc 'docsOnly'
+            if ($null -ne $dco -and $dco -isnot [bool]) { $bad = $true }
         }
-        if ($bad) { & $add 'doc-comments-shape' 'docComments: projectDirs string[], mode diff|all' }
+        if ($bad) { & $add 'doc-comments-shape' 'docComments: projectDirs string[], mode diff|all, excludeDirs string[], docsOnly bool' }
     }
     $pk = Get-AiaProp $cfg 'pack'
     if ($null -ne $pk) {

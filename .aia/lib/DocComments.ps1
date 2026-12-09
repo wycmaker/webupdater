@@ -398,6 +398,8 @@ function Invoke-DiffMode {
         $oldIn = ($null -ne $e.OldPath) -and (Test-InScope $e.OldPath)
         if (-not $pathIn -and -not $oldIn) { continue }
         if (-not $pathIn) {
+            # 移出範圍的「僅文件」不變式只在 docComments.docsOnly 時強制
+            if (-not $script:DocDocsOnly) { continue }
             # 純改名（無區段）不會列出已移除行，所以取舊檔全部非空白行
             $oldAll = Get-BaseLines $e.OldPath
             for ($i = 0; $i -lt $oldAll.Count; $i++) {
@@ -408,7 +410,9 @@ function Invoke-DiffMode {
         }
         $newLines = @()
         if (Test-Path -LiteralPath (Join-Path $script:DocRoot ($e.Path -replace '/', '\'))) { $newLines = Get-WorkingLines $e.Path }
-        Test-DocsOnly $e $newLines
+        # 「僅文件」不變式（非文件行的增刪都是發現）只屬於被分類為僅文件的提交／分支（docComments.docsOnly=true）；
+        # 一般 push／ci 差異只檢查被碰到的文件區塊品質
+        if ($script:DocDocsOnly) { Test-DocsOnly $e $newLines }
         if ($e.Path.EndsWith('.cs') -and $newLines.Count -gt 0) {
             $scanned++
             $addedSet = New-Object System.Collections.Generic.HashSet[int]
@@ -444,6 +448,7 @@ function Invoke-DocCommentsStep {
     $script:DocWantDirs = $dirs
     $script:DocExcludeDirs = @()
     if ($dc -and (Get-AiaProp $dc 'excludeDirs')) { $script:DocExcludeDirs = @($dc.excludeDirs) }
+    $script:DocDocsOnly = [bool]($dc -and (Get-AiaProp $dc 'docsOnly') -eq $true)
     $script:StringRenamePairs = @()
     $script:ApprovedStringLines = 0
     $script:DocProjectDirs = @()
