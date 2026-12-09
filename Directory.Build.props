@@ -1,0 +1,8 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- 暫時：NuGet 安全警告不視為錯誤，待升級套件後移除（2026-12-09） -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1701</WarningsNotAsErrors>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "types": [
+    "feat",
+    "fix",
+    "chore",
+    "refactor",
+    "docs",
+    "test",
+    "style"
+  ],
+  "maxHeader": 150,
+  "maxBodyLine": 200,
+  "titleRequiresCjk": true,
+  "cjkRanges": [
+    "3400-9FFF",
+    "F900-FAFF"
+  ],
+  "titleNoTrailingPeriod": true,
+  "blankLineAfterTitle": true,
+  "skipPatterns": [
+    "^Merge ",
+    "^Revert \"",
+    "^fixup! ",
+    "^squash! "
+  ],
+  "trailer": {
+    "name": "Co-Authored-By",
+    "allowedNamePattern": "^Claude\\b"
+  },
+  "sessionTrailer": {
+    "name": "Claude-Session",
+    "pattern": "^https://claude\\.ai/code/session_[A-Za-z0-9]+$"
+  }
+}

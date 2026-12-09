@@ -46,7 +46,7 @@ namespace website.updater.Filters
         /// 產生Signature
         /// </summary>
         /// <param name="apiKey">API密鑰</param>
-        /// <returns></returns>
+        /// <returns>Signature 字串</returns>
         private string GenerateHmacSignature(string apiKey)
         {
             using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));

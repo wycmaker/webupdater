@@ -46,7 +46,7 @@ namespace website.updater.Utils
         /// 依應用程式集區名稱取得應用程式集區物件
         /// </summary>
         /// <param name="appPoolName">應用程式集區名稱</param>
-        /// <returns></returns>
+        /// <returns>應用程式集區物件，找不到時為 null</returns>
         public static ApplicationPool? GetAppPoolByName(string appPoolName)
         {
             using ServerManager serverManager = new();

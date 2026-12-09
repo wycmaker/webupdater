@@ -100,8 +100,8 @@ namespace website.updater.Controllers
         /// <summary>
         /// 轉換SQL語法
         /// </summary>
-        /// <param name="command"></param>
-        /// <returns></returns>
+        /// <param name="command">SQL 語法（加密內容）</param>
+        /// <returns>轉換後的 SQL 語法</returns>
         private async Task<string> ConvertToSqlCommand(string command, string ivBase64)
         {
             try

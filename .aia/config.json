@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "stack": "dotnet-app",
+  "platform": "github",
+  "scope": "company",
+  "branches": {
+    "protected": [
+      "main"
+    ]
+  },
+  "solution": "website.updater.sln",
+  "steps": [
+    {
+      "name": "doc-comments",
+      "modes": [
+        "push",
+        "ci",
+        "full"
+      ]
+    },
+    {
+      "name": "format",
+      "modes": [
+        "staged",
+        "push",
+        "ci",
+        "full"
+      ]
+    },
+    {
+      "name": "build",
+      "modes": [
+        "push",
+        "ci",
+        "full"
+      ]
+    }
+  ],
+  "tests": [],
+  "docComments": {
+    "projectDirs": [
+      "Controllers",
+      "Filters",
+      "Models",
+      "Utils"
+    ],
+    "mode": "diff"
+  },
+  "docsOnlyPatterns": [],
+  "fullRunPatterns": [],
+  "exceptions": [],
+  "commitMsg": ".aia/hooks/commit-msg.rules.json"
+}

@@ -25,10 +25,10 @@ namespace website.updater.Utils
         public static void BackupNextJSProject(string sourcePath, string backupBasePath, string projectName, List<string>? excludeItems = null)
         {
             // 創建新列表，避免修改傳入的列表
-            var finalExcludeItems = excludeItems == null 
-                ? new List<string> { "node_modules" } 
+            var finalExcludeItems = excludeItems == null
+                ? new List<string> { "node_modules" }
                 : new List<string>(excludeItems) { "node_modules" };
-            
+
             DirectoryUtils.BackupDirectory(sourcePath, backupBasePath, projectName, finalExcludeItems);
         }
 
@@ -40,10 +40,10 @@ namespace website.updater.Utils
         public static void ClearProjectDirectory(string targetPath, List<string>? excludeItems = null)
         {
             // 創建新列表，避免修改傳入的列表
-            var finalExcludeItems = excludeItems == null 
-                ? new List<string> { "node_modules" } 
+            var finalExcludeItems = excludeItems == null
+                ? new List<string> { "node_modules" }
                 : new List<string>(excludeItems) { "node_modules" };
-            
+
             DirectoryUtils.ClearDirectory(targetPath, finalExcludeItems);
         }
     }
