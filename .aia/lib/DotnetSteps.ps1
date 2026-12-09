@@ -44,7 +44,14 @@ function Get-BuildCommands($cfg, [bool]$NoRestore) {
     $a = @('build', $sln)
     if ((Get-AiaProp $cfg 'warnAsError') -ne $false) { $a += '-warnaserror' }
     $a += (Get-MsbuildPropArgs $cfg)
-    if ($NoRestore) { $a += '--no-restore' }
+    if ($NoRestore) {
+        $a += '--no-restore'
+        # --no-restore needs an assets file: restore the same target first as its own command
+        $ra = @('restore', $sln)
+        if ((Get-AiaProp $cfg 'warnAsError') -ne $false) { $ra += '-warnaserror' }
+        $ra += (Get-MsbuildPropArgs $cfg)
+        return , @((New-AiaCommand 'dotnet' $ra $true), (New-AiaCommand 'dotnet' $a $true))
+    }
     return , @(New-AiaCommand 'dotnet' $a $true)
 }
 
@@ -57,7 +64,13 @@ function Get-TestCommands($cfg, [string]$Mode, [bool]$AfterBuild, [bool]$NoResto
             if (-not $modes) { $modes = @('ci', 'full') }
             if (@($modes) -cnotcontains $Mode) { continue }
             $a = @('test', [string]$t.project)
-            if ($AfterBuild) { $a += '--no-build' } elseif ($NoRestore) { $a += '--no-restore' }
+            if ($AfterBuild) { $a += '--no-build' } elseif ($NoRestore) {
+                $ra = @('restore', [string]$t.project)
+                if ((Get-AiaProp $cfg 'warnAsError') -ne $false) { $ra += '-warnaserror' }
+                $ra += (Get-MsbuildPropArgs $cfg)
+                $out += (New-AiaCommand 'dotnet' $ra $true)
+                $a += '--no-restore'
+            }
             $f = Get-AiaProp $t 'filter'
             if ($f) { $a += '--filter'; $a += [string]$f }
             $out += (New-AiaCommand 'dotnet' $a $true)
