@@ -7,7 +7,7 @@ namespace website.updater.Utils
         /// <summary>
         /// 取得CPU使用率
         /// </summary>
-        /// <returns></returns>
+        /// <returns>CPU 使用率</returns>
         public static float GetCpuUsage()
         {
             using var cpuCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total", true);
@@ -19,7 +19,7 @@ namespace website.updater.Utils
         /// <summary>
         /// 取得記憶體使用率
         /// </summary>
-        /// <returns></returns>
+        /// <returns>已使用與可用記憶體</returns>
         public static (float usedMb, float availableMb) GetMemoryInfo()
         {
             using var totalCounter = new PerformanceCounter("Memory", "% Committed Bytes in Use");
