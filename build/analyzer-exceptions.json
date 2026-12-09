@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "note": "已核准的分析器例外（每項皆需使用者核准）。由 .aia 的 suppressions 步驟強制：實際數量必須等於 count。新增或修改本檔需使用者明確核准。",
+  "exceptions": [
+    {
+      "kind": "config",
+      "file": "Directory.Build.props",
+      "line": "<WarningsNotAsErrors>$(WarningsNotAsErrors);NU1701</WarningsNotAsErrors>",
+      "reason": "暫時：使用者決定先推送，NuGet 安全警告待升級套件後移除（2026-12-09）",
+      "approved": "2026-12-09"
+    }
+  ]
+}

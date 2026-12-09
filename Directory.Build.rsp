@@ -1,0 +1,2 @@
+# 暫時：NuGet 安全警告不視為錯誤（props 設定對 NuGet 警告無效，故用此檔），待升級套件後移除（2026-12-09）
+-warnnotaserror:NU1701
